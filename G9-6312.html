@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HOBNOB 2026 - JPIA ATTENDANCE</title>
+  <style>
+    /* Bare-bones default styling with basic table borders only */
+    table, th, td {
+      border: 1px solid black;
+      border-collapse: collapse;
+      padding: 4px 8px;
+    }
+  </style>
+</head>
+<body>
+  <!-- Header -->
+  <div>HOBNOB 2026 - JPIA</div>
+  <div>ATTENDANCE</div>
+
+  <hr />
+
+  <!-- 1. Registration -->
+  <div>
+    <div>Registration</div>
+    <br />
+    <div>
+      <label for="studentName">Student Name:</label>
+      <input type="text" id="studentName" placeholder="e.g. ANA" />
+    </div>
+    <br />
+    <div>
+      <label for="baseId">9-Digit Base ID:</label>
+      <input type="text" id="baseId" maxlength="9" placeholder="e.g. 202601001" />
+    </div>
+    <br />
+    <button type="button" id="registerBtn">Register</button>
+    <div id="registerResult"></div>
+    <br />
+    <table>
+      <thead>
+        <tr>
+          <th>Student Name</th>
+          <th>10-Digit ID</th>
+          <th>Encrypted Name</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody id="studentTableBody"></tbody>
+    </table>
+  </div>
+
+  <hr />
+
+  <!-- 2. Attendance -->
+  <div>
+    <div>Attendance</div>
+    <br />
+    <div>
+      <label for="verifyId">10-Digit ID:</label>
+      <input type="text" id="verifyId" maxlength="10" placeholder="Enter 10-digit ID" />
+    </div>
+    <br />
+    <button type="button" id="verifyBtn">Verify</button>
+    <div id="verifyResult"></div>
+  </div>
+
+  <script>
+    // Compute Modulo 10 check digit: (sum of first 9 digits) mod 10
+    function computeMod10CheckDigit(base9) {
+      var sum = 0;
+      for (var i = 0; i < base9.length; i++) {
+        sum += Number(base9[i]);
+      }
+      return sum % 10;
+    }
+
+    // Shift uppercase letters A-Z by shift (+5 for encrypt, -5 for decrypt) mod 26
+    function caesarShift(text, shift) {
+      var result = "";
+      for (var i = 0; i < text.length; i++) {
+        var ch = text[i];
+        var code = ch.charCodeAt(0);
+        if (code >= 65 && code <= 90) {
+          var index = code - 65;
+          var shifted = (((index + shift) % 26) + 26) % 26;
+          result += String.fromCharCode(shifted + 65);
+        } else {
+          result += ch;
+        }
+      }
+      return result;
+    }
+
+    // Pre-seeded registered students
+    var students = [
+      {
+        name: "ANA",
+        id: "2026010012",
+        encrypted: "FSF",
+        status: "Registered"
+      },
+      {
+        name: "JOY",
+        id: "2026010023",
+        encrypted: "OTD",
+        status: "Registered"
+      },
+      {
+        name: "REY",
+        id: "2026010034",
+        encrypted: "WJD",
+        status: "Registered"
+      }
+    ];
+
+    var nameInput = document.getElementById("studentName");
+    var baseIdInput = document.getElementById("baseId");
+    var registerBtn = document.getElementById("registerBtn");
+    var registerResult = document.getElementById("registerResult");
+    var studentTableBody = document.getElementById("studentTableBody");
+
+    var verifyIdInput = document.getElementById("verifyId");
+    var verifyBtn = document.getElementById("verifyBtn");
+    var verifyResult = document.getElementById("verifyResult");
+
+    // Render registered students into the plain HTML table
+    function renderTable() {
+      var rowsHtml = "";
+      for (var i = 0; i < students.length; i++) {
+        var s = students[i];
+        rowsHtml +=
+          "<tr>" +
+          "<td>" + s.name + "</td>" +
+          "<td>" + s.id + "</td>" +
+          "<td>" + s.encrypted + "</td>" +
+          "<td>" + s.status + "</td>" +
+          "</tr>";
+      }
+      studentTableBody.innerHTML = rowsHtml;
+    }
+
+    // Handle Register button click
+    registerBtn.addEventListener("click", function () {
+      var cleanName = nameInput.value.trim().toUpperCase();
+      var cleanBase = baseIdInput.value.trim();
+
+      if (!cleanName || !/^\d{9}$/.test(cleanBase)) {
+        registerResult.textContent = "Enter a name and a 9-digit Base ID.";
+        return;
+      }
+
+      var checkDigit = computeMod10CheckDigit(cleanBase);
+      var fullId = cleanBase + String(checkDigit);
+      var encryptedName = caesarShift(cleanName, 5);
+
+      var existingIndex = -1;
+      for (var i = 0; i < students.length; i++) {
+        if (students[i].id === fullId) {
+          existingIndex = i;
+          break;
+        }
+      }
+
+      var newRecord = {
+        name: cleanName,
+        id: fullId,
+        encrypted: encryptedName,
+        status: "Registered"
+      };
+
+      if (existingIndex >= 0) {
+        students[existingIndex] = newRecord;
+      } else {
+        students.push(newRecord);
+      }
+
+      renderTable();
+      registerResult.textContent =
+        "10-Digit ID: " + fullId + " | Encrypted Name: " + encryptedName;
+    });
+
+    // Handle Verify button click
+    verifyBtn.addEventListener("click", function () {
+      var enteredId = verifyIdInput.value.trim();
+
+      if (!/^\d{10}$/.test(enteredId)) {
+        verifyResult.textContent = "Invalid try again";
+        return;
+      }
+
+      var first9 = enteredId.slice(0, 9);
+      var tenthDigit = Number(enteredId[9]);
+      var expectedCheck = computeMod10CheckDigit(first9);
+
+      if (tenthDigit !== expectedCheck) {
+        verifyResult.textContent = "Invalid try again";
+        return;
+      }
+
+      var matchedStudent = null;
+      for (var i = 0; i < students.length; i++) {
+        if (students[i].id === enteredId) {
+          matchedStudent = students[i];
+          break;
+        }
+      }
+
+      if (matchedStudent) {
+        matchedStudent.status = "Present";
+        renderTable();
+        var decryptedName = caesarShift(matchedStudent.encrypted, -5);
+        verifyResult.textContent = "Attendance marked (" + decryptedName + ")";
+      } else {
+        verifyResult.textContent = "Attendance marked";
+      }
+    });
+
+    // Initial table render
+    renderTable();
+  </script>
+</body>
+</html>                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               
